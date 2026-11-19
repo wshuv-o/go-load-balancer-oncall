@@ -1,0 +1,208 @@
+# edge-lb SLOs, recording rules and alerts.
+#
+# SLOs (30-day window, per listener):
+#   availability: 99.9% of HTTP requests get a non-5xx response   -> error budget 0.1%
+#   latency:      99% of HTTP requests complete within 250 ms      -> error budget 1%
+#
+# Burn-rate alerts follow the multi-window, multi-burn-rate pattern from the
+# Google SRE Workbook (ch. 5): a long window to be sure the budget is really
+# burning, and a short window so the alert stops soon after the burn stops.
+#   page:   14.4x burn over 1h AND 5m   (2% of the 30-day budget in 1 hour)
+#   ticket:  6x  burn over 6h AND 30m   (5% of the budget in 6 hours)
+#
+# severity=page goes to the pager; severity=ticket opens a ticket. See
+# docs/oncall.md for why each alert is one or the other.
+groups:
+  - name: edgelb-slo
+    rules:
+      # ---- availability: ratio of 5xx ----
+      - record: edgelb:sli_errors:ratio_rate5m
+        expr: |
+          sum by (listener) (rate(edgelb_http_requests_total{code_class="5xx"}[5m]))
+          / sum by (listener) (rate(edgelb_http_requests_total[5m]))
+      - record: edgelb:sli_errors:ratio_rate30m
+        expr: |
+          sum by (listener) (rate(edgelb_http_requests_total{code_class="5xx"}[30m]))
+          / sum by (listener) (rate(edgelb_http_requests_total[30m]))
+      - record: edgelb:sli_errors:ratio_rate1h
+        expr: |
+          sum by (listener) (rate(edgelb_http_requests_total{code_class="5xx"}[1h]))
+          / sum by (listener) (rate(edgelb_http_requests_total[1h]))
+      - record: edgelb:sli_errors:ratio_rate6h
+        expr: |
+          sum by (listener) (rate(edgelb_http_requests_total{code_class="5xx"}[6h]))
+          / sum by (listener) (rate(edgelb_http_requests_total[6h]))
+      # ---- latency: ratio of requests slower than 250 ms ----
+      - record: edgelb:sli_slow:ratio_rate5m
+        expr: |
+          1 - (
+            sum by (listener) (rate(edgelb_http_request_duration_seconds_bucket{le="0.25"}[5m]))
+            / sum by (listener) (rate(edgelb_http_request_duration_seconds_count[5m]))
+          )
+      - record: edgelb:sli_slow:ratio_rate30m
+        expr: |
+          1 - (
+            sum by (listener) (rate(edgelb_http_request_duration_seconds_bucket{le="0.25"}[30m]))
+            / sum by (listener) (rate(edgelb_http_request_duration_seconds_count[30m]))
+          )
+      - record: edgelb:sli_slow:ratio_rate1h
+        expr: |
+          1 - (
+            sum by (listener) (rate(edgelb_http_request_duration_seconds_bucket{le="0.25"}[1h]))
+            / sum by (listener) (rate(edgelb_http_request_duration_seconds_count[1h]))
+          )
+      - record: edgelb:sli_slow:ratio_rate6h
+        expr: |
+          1 - (
+            sum by (listener) (rate(edgelb_http_request_duration_seconds_bucket{le="0.25"}[6h]))
+            / sum by (listener) (rate(edgelb_http_request_duration_seconds_count[6h]))
+          )
+      # ---- capacity: endpoints that can take traffic ----
+      - record: edgelb:endpoints_available:ratio
+        expr: |
+          sum by (cluster) (edgelb_endpoint_healthy * (1 - edgelb_endpoint_ejected) * (1 - edgelb_endpoint_drained))
+          / count by (cluster) (edgelb_endpoint_healthy)
+
+      # Alerts on recorded series live in the same group as the recording
+      # rules: rules in one group run in order, so each alert sees this
+      # evaluation's ratios. In separate groups they raced and alert timing
+      # varied by one evaluation interval (found by promtool test rules).
+      - alert: EdgeLBAvailabilityBudgetBurn
+        expr: |
+          edgelb:sli_errors:ratio_rate1h > (14.4 * 0.001)
+          and edgelb:sli_errors:ratio_rate5m > (14.4 * 0.001)
+        labels:
+          severity: page
+          slo: availability
+        annotations:
+          summary: "Listener {{ $labels.listener }} is burning its availability error budget at 14.4x (5xx ratio {{ $value | humanizePercentage }} over 1h)"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+      - alert: EdgeLBAvailabilityBudgetBurn
+        expr: |
+          edgelb:sli_errors:ratio_rate6h > (6 * 0.001)
+          and edgelb:sli_errors:ratio_rate30m > (6 * 0.001)
+        labels:
+          severity: ticket
+          slo: availability
+        annotations:
+          summary: "Listener {{ $labels.listener }} is burning its availability error budget at 6x (5xx ratio {{ $value | humanizePercentage }} over 6h)"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+      - alert: EdgeLBLatencyBudgetBurn
+        expr: |
+          edgelb:sli_slow:ratio_rate1h > (14.4 * 0.01)
+          and edgelb:sli_slow:ratio_rate5m > (14.4 * 0.01)
+        labels:
+          severity: page
+          slo: latency
+        annotations:
+          summary: "Listener {{ $labels.listener }} is burning its latency error budget at 14.4x ({{ $value | humanizePercentage }} of requests over 250 ms in 1h)"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBLatencyBudgetBurn.md"
+      - alert: EdgeLBLatencyBudgetBurn
+        expr: |
+          edgelb:sli_slow:ratio_rate6h > (6 * 0.01)
+          and edgelb:sli_slow:ratio_rate30m > (6 * 0.01)
+        labels:
+          severity: ticket
+          slo: latency
+        annotations:
+          summary: "Listener {{ $labels.listener }} is burning its latency error budget at 6x ({{ $value | humanizePercentage }} of requests over 250 ms in 6h)"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBLatencyBudgetBurn.md"
+
+      - alert: EdgeLBClusterDegraded
+        expr: edgelb:endpoints_available:ratio < 0.5
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "Cluster {{ $labels.cluster }} has only {{ $value | humanizePercentage }} of endpoints available"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBClusterDegraded.md"
+
+  - name: edgelb-cause-alerts
+    rules:
+      - alert: EdgeLBDown
+        expr: up{job="edge-lb"} == 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "Prometheus can't scrape edge-lb at {{ $labels.instance }}"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBDown.md"
+      - alert: EdgeLBEndpointDown
+        expr: edgelb_endpoint_healthy == 0
+        for: 30s
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Endpoint {{ $labels.endpoint }} in {{ $labels.cluster }} is failing active health checks"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBEndpointDown.md"
+      # Added after the network-loss game day: an endpoint on a lossy link
+      # passed two health checks every ~20 s and came back into rotation,
+      # which reset EdgeLBEndpointDown's `for` each time and delayed it to 72 s.
+      - alert: EdgeLBEndpointFlapping
+        expr: changes(edgelb_endpoint_healthy[10m]) >= 3
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Endpoint {{ $labels.endpoint }} in {{ $labels.cluster }} changed health state {{ $value }} times in 10m"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBEndpointFlapping.md"
+      - alert: EdgeLBEndpointEjected
+        expr: sum by (cluster, endpoint) (increase(edgelb_outlier_ejections_total[10m])) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Endpoint {{ $labels.endpoint }} in {{ $labels.cluster }} was ejected by outlier detection in the last 10m"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBEndpointEjected.md"
+      - alert: EdgeLBUpstreamLatencyHigh
+        expr: |
+          histogram_quantile(0.99, sum by (cluster, endpoint, le) (rate(edgelb_upstream_response_seconds_bucket[2m]))) > 0.4
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "p99 time to response headers from {{ $labels.endpoint }} ({{ $labels.cluster }}) is {{ $value | humanizeDuration }}"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBUpstreamLatencyHigh.md"
+      - alert: EdgeLBRetryBudgetExhausted
+        expr: sum by (cluster) (increase(edgelb_retry_budget_exhausted_total[5m])) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Cluster {{ $labels.cluster }} refused {{ $value | humanize }} retries in 5m because the retry budget ran out"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBRetryBudgetExhausted.md"
+      - alert: EdgeLBConfigReloadFailed
+        expr: edgelb_config_last_reload_successful == 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "The last config reload on {{ $labels.instance }} was rejected; the previous config is still running"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBConfigReloadFailed.md"
+      - alert: EdgeLBCertExpiringSoon
+        expr: (edgelb_tls_cert_not_after_seconds - time()) < 14 * 86400
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Certificate for {{ $labels.server_name }} on {{ $labels.listener }} expires in {{ $value | humanizeDuration }}"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBCertExpiringSoon.md"
+      - alert: EdgeLBCertExpiringSoon
+        expr: (edgelb_tls_cert_not_after_seconds - time()) < 3 * 86400
+        labels:
+          severity: page
+        annotations:
+          summary: "Certificate for {{ $labels.server_name }} on {{ $labels.listener }} expires in {{ $value | humanizeDuration }}"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBCertExpiringSoon.md"
+      - alert: EdgeLBFileDescriptorsExhausted
+        expr: |
+          (process_open_fds{job="edge-lb"} / process_max_fds{job="edge-lb"} > 0.8)
+          or on (instance) (sum by (instance) (increase(edgelb_accept_errors_total{reason="emfile"}[5m])) > 0)
+        for: 30s
+        labels:
+          severity: page
+        annotations:
+          summary: "edge-lb at {{ $labels.instance }} is at or near its file descriptor limit"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBFileDescriptorsExhausted.md"
+      - alert: EdgeLBConnectionsRejected
+        expr: sum by (listener, reason) (increase(edgelb_downstream_connections_rejected_total[5m])) > 10
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Listener {{ $labels.listener }} closed {{ $value | humanize }} connections in 5m ({{ $labels.reason }})"
+          runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBConnectionsRejected.md"

@@ -1,0 +1,37 @@
+[
+  {
+    "scenario": "bad-config",
+    "fault": "config pushed with every endpoint pointing at a dead port, then reloaded",
+    "bugs": "no-health-gate",
+    "detected_by": "EdgeLBAvailabilityBudgetBurn",
+    "severity": "page",
+    "ttd_seconds": 13.1,
+    "mitigation": "runbook: `cp \"$EDGE_CONFIG.last-good\" \"$EDGE_CONFIG\" \u0026\u0026 edge-lb ctl reload` (previous config restored)",
+    "ttm_seconds": 13.2,
+    "requests": 6499,
+    "client_errors": 1868,
+    "client_error_kinds": "5xx 1868, connection 0, client timeout (2 s) 0, over in-flight cap 0",
+    "client_error_pct": 28.743,
+    "client_slow_pct": 0,
+    "worst_1s_p99_ms": 2.688,
+    "seconds_with_errors": 10,
+    "fault_seconds": 33.3,
+    "alerts": [
+      {
+        "after_fault_s": 13.1,
+        "status": "firing",
+        "alertname": "EdgeLBAvailabilityBudgetBurn",
+        "severity": "page",
+        "summary": "Listener web-tls is burning its availability error budget at 14.4x (5xx ratio 6.183% over 1h)"
+      }
+    ],
+    "notes": [
+      "reload of the broken config: {   \"applied\": true,   \"version\": 2 (exit error: \u003cnil\u003e)"
+    ],
+    "failed_checks": [
+      "clients saw 28.74% errors over the fault window (page-rate burn is 1.44%)"
+    ],
+    "pass": false,
+    "started": "2026-11-19T21:15:10.842606113+06:00"
+  }
+]

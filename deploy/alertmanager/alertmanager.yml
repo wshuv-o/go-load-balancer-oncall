@@ -1,0 +1,31 @@
+# Routes severity=page to the pager and severity=ticket to the ticket queue.
+# In the game day both receivers are a local webhook (the harness's alert
+# sink on :9095) that logs when each notification arrived. In production,
+# point "pager" at PagerDuty/Opsgenie and "tickets" at your tracker.
+route:
+  receiver: tickets
+  group_by: [alertname, severity, listener, cluster, endpoint, server_name]
+  group_wait: 5s
+  group_interval: 30s
+  repeat_interval: 4h
+  routes:
+    - matchers: ['severity="page"']
+      receiver: pager
+    - matchers: ['severity="ticket"']
+      receiver: tickets
+
+# A page already covers the same problem: don't also open a ticket for it.
+inhibit_rules:
+  - source_matchers: ['severity="page"']
+    target_matchers: ['severity="ticket"']
+    equal: [alertname, listener, cluster, server_name]
+
+receivers:
+  - name: pager
+    webhook_configs:
+      - url: http://127.0.0.1:9095/page
+        send_resolved: true
+  - name: tickets
+    webhook_configs:
+      - url: http://127.0.0.1:9095/ticket
+        send_resolved: true

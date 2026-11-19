@@ -1,0 +1,40 @@
+{
+  "admin": "127.0.0.1:9901",
+  "drain_timeout": "10s",
+  "reload_health_gate": "5s",
+  "listeners": [
+    {
+      "name": "web-tls",
+      "address": "127.0.0.1:8443",
+      "protocol": "https",
+      "cluster": "app",
+      "tls": [{"cert_file": "{{CERTS}}/leaf.pem", "key_file": "{{CERTS}}/leaf-key.pem", "server_names": ["app.edge.test"]}],
+      "limits": {"max_conns": 800, "max_conns_per_ip": 200},
+      "timeouts": {"read_header": "5s", "idle": "60s", "request": "5s"}
+    },
+    {
+      "name": "web",
+      "address": "127.0.0.1:8080",
+      "protocol": "http",
+      "cluster": "app",
+      "limits": {"max_conns": 100, "max_conns_per_ip": 50},
+      "timeouts": {"read_header": "5s", "idle": "60s", "request": "5s"}
+    }
+  ],
+  "clusters": [
+    {
+      "name": "app",
+      "endpoints": [{{ENDPOINTS}}],
+      "lb_policy": "least_request",
+      "connect_timeout": "500ms",
+      "per_try_timeout": "1s",
+      "max_idle_per_endpoint": 64,
+      "health_check": {"type": "http", "path": "/healthz", "interval": "1s", "timeout": "500ms",
+                       "healthy_threshold": 2, "unhealthy_threshold": 3},
+      "outlier": {"consecutive_5xx": 5, "consecutive_connect_errors": 3, "base_ejection": "30s",
+                  "max_ejection": "5m", "max_ejection_percent": 50},
+      "retry": {"max_retries": 2, "on": ["connect-failure", "5xx", "reset"],
+                "budget_percent": 20, "min_retries_per_second": 3}
+    }
+  ]
+}

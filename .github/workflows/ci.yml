@@ -1,0 +1,64 @@
+name: ci
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+      # Blocking: a reachable known vulnerability fails the build.
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 ./...
+      - name: Unit and integration tests (incl. every injected bug must be caught)
+        run: go test -count=1 -timeout 10m -v ./... 2>&1 | tee test.log; test ${PIPESTATUS[0]} -eq 0
+      - name: Race detector
+        run: go test -race -count=1 -timeout 15m ./...
+      - name: Windows cross-build
+        run: GOOS=windows go build ./...
+      - name: Test summary
+        if: always()
+        run: grep -E '^(--- |ok |FAIL)' test.log >> "$GITHUB_STEP_SUMMARY" || true
+
+  alerts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Prometheus + Alertmanager (checksummed)
+        run: scripts/fetch-tools.sh
+      - name: promtool check + unit-test the alert rules, amtool check the routing
+        run: |
+          .tools/bin/promtool check rules deploy/prometheus/rules.yml
+          .tools/bin/promtool check config deploy/prometheus/prometheus.yml
+          .tools/bin/promtool test rules deploy/prometheus/rules_test.yml
+          .tools/bin/amtool check-config deploy/alertmanager/alertmanager.yml
+
+  gameday:
+    runs-on: ubuntu-24.04
+    needs: [test, alerts]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # Ubuntu 24.04 runners restrict unprivileged user namespaces through
+      # AppArmor; the game day needs them for `unshare -rn` (tc netem without root).
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Short game day (real Prometheus + Alertmanager, 2 faults)
+        run: make gameday-quick
+      - name: Runbook commands run against a live stack
+        run: make runbook-check
+      - name: Results
+        if: always()
+        run: cat gameday/results-quick/latest.md >> "$GITHUB_STEP_SUMMARY" || true

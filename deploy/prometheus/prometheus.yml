@@ -1,0 +1,19 @@
+# Prometheus config used by the game day (and a starting point for real use).
+# 5 s scrape and evaluation keep the game day short; at the more common
+# 15-30 s, add that much to every time-to-detect in the results.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+rule_files:
+  - rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
+scrape_configs:
+  - job_name: edge-lb
+    static_configs:
+      - targets: ["127.0.0.1:9901"]

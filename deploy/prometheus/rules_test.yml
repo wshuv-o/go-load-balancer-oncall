@@ -1,0 +1,314 @@
+# promtool test rules deploy/prometheus/rules_test.yml
+rule_files:
+  - rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # ---- availability burn: healthy traffic (0.05% errors) never alerts ----
+  - interval: 1m
+    input_series:
+      - series: 'edgelb_http_requests_total{job="edge-lb",listener="web",cluster="app",code_class="2xx"}'
+        values: '0+2000x400'
+      - series: 'edgelb_http_requests_total{job="edge-lb",listener="web",cluster="app",code_class="5xx"}'
+        values: '0+1x400'
+    alert_rule_test:
+      - eval_time: 6h
+        alertname: EdgeLBAvailabilityBudgetBurn
+        exp_alerts: []
+
+  # ---- availability burn: 5% errors start at 60m ----
+  # At 70m the 1h ratio is 0.8% (< 1.44%): no page yet, but 6h/30m already
+  # exceed 0.6%: ticket. At 90m the 1h ratio is 2.4%: page as well.
+  - interval: 1m
+    input_series:
+      - series: 'edgelb_http_requests_total{job="edge-lb",listener="web",cluster="app",code_class="2xx"}'
+        values: '0+1000x120'
+      - series: 'edgelb_http_requests_total{job="edge-lb",listener="web",cluster="app",code_class="5xx"}'
+        values: '0+0x60 50+50x60'
+    alert_rule_test:
+      - eval_time: 55m
+        alertname: EdgeLBAvailabilityBudgetBurn
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: EdgeLBAvailabilityBudgetBurn
+        exp_alerts:
+          - exp_labels: {listener: web, severity: ticket, slo: availability}
+            exp_annotations:
+              summary: "Listener web is burning its availability error budget at 6x (5xx ratio 0.7092% over 6h)"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+      - eval_time: 90m
+        alertname: EdgeLBAvailabilityBudgetBurn
+        exp_alerts:
+          - exp_labels: {listener: web, severity: page, slo: availability}
+            exp_annotations:
+              summary: "Listener web is burning its availability error budget at 14.4x (5xx ratio 2.439% over 1h)"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+          - exp_labels: {listener: web, severity: ticket, slo: availability}
+            exp_annotations:
+              summary: "Listener web is burning its availability error budget at 6x (5xx ratio 1.639% over 6h)"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+
+  # ---- availability burn: a 2-minute burst of 50% errors (4.6% of the monthly
+  # budget) pages, and the 5m short window stops the page within 5m of the
+  # burst ending even though the 1h ratio is still high. The 30m window keeps
+  # the ticket open longer.
+  - interval: 1m
+    input_series:
+      - series: 'edgelb_http_requests_total{job="edge-lb",listener="web",cluster="app",code_class="2xx"}'
+        values: '0+1000x120'
+      - series: 'edgelb_http_requests_total{job="edge-lb",listener="web",cluster="app",code_class="5xx"}'
+        values: '0+0x60 1000+1000x1 2000+0x60'
+    alert_rule_test:
+      - eval_time: 63m
+        alertname: EdgeLBAvailabilityBudgetBurn
+        exp_alerts:
+          - exp_labels: {listener: web, severity: page, slo: availability}
+            exp_annotations:
+              summary: "Listener web is burning its availability error budget at 14.4x (5xx ratio 3.226% over 1h)"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+          - exp_labels: {listener: web, severity: ticket, slo: availability}
+            exp_annotations:
+              summary: "Listener web is burning its availability error budget at 6x (5xx ratio 3.077% over 6h)"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+      - eval_time: 70m
+        alertname: EdgeLBAvailabilityBudgetBurn
+        exp_alerts:
+          - exp_labels: {listener: web, severity: ticket, slo: availability}
+            exp_annotations:
+              summary: "Listener web is burning its availability error budget at 6x (5xx ratio 2.778% over 6h)"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+      - eval_time: 100m
+        alertname: EdgeLBAvailabilityBudgetBurn
+        exp_alerts: []
+
+  # ---- latency burn: 30% of requests over 250 ms from 60m ----
+  - interval: 1m
+    input_series:
+      - series: 'edgelb_http_request_duration_seconds_bucket{job="edge-lb",listener="web",cluster="app",le="0.25"}'
+        values: '0+1000x60 60700+700x60'
+      - series: 'edgelb_http_request_duration_seconds_count{job="edge-lb",listener="web",cluster="app"}'
+        values: '0+1000x120'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: EdgeLBLatencyBudgetBurn
+        exp_alerts: []
+      - eval_time: 95m
+        alertname: EdgeLBLatencyBudgetBurn
+        exp_alerts:
+          - exp_labels: {listener: web, severity: page, slo: latency}
+            exp_annotations:
+              summary: "Listener web is burning its latency error budget at 14.4x (17.8% of requests over 250 ms in 1h)"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBLatencyBudgetBurn.md"
+          - exp_labels: {listener: web, severity: ticket, slo: latency}
+            exp_annotations:
+              summary: "Listener web is burning its latency error budget at 6x (11.05% of requests over 250 ms in 6h)"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBLatencyBudgetBurn.md"
+
+  # ---- cause alerts ----
+  - interval: 1m
+    input_series:
+      - series: 'up{job="edge-lb",instance="lb1:9901"}'
+        values: '1 1 0 0 0'
+      - series: 'edgelb_endpoint_healthy{job="edge-lb",instance="lb1:9901",cluster="app",endpoint="10.0.0.1:80"}'
+        values: '1 1 0 0 0'
+      - series: 'edgelb_endpoint_healthy{job="edge-lb",instance="lb1:9901",cluster="app",endpoint="10.0.0.2:80"}'
+        values: '1 1 1 0 0'
+      - series: 'edgelb_endpoint_healthy{job="edge-lb",instance="lb1:9901",cluster="app",endpoint="10.0.0.3:80"}'
+        values: '1 1 1 1 1'
+      - series: 'edgelb_endpoint_ejected{job="edge-lb",instance="lb1:9901",cluster="app",endpoint="10.0.0.1:80"}'
+        values: '0 0 0 0 0'
+      - series: 'edgelb_endpoint_ejected{job="edge-lb",instance="lb1:9901",cluster="app",endpoint="10.0.0.2:80"}'
+        values: '0 0 0 0 0'
+      - series: 'edgelb_endpoint_ejected{job="edge-lb",instance="lb1:9901",cluster="app",endpoint="10.0.0.3:80"}'
+        values: '0 0 0 0 0'
+      - series: 'edgelb_endpoint_drained{job="edge-lb",instance="lb1:9901",cluster="app",endpoint="10.0.0.1:80"}'
+        values: '0 0 0 0 0'
+      - series: 'edgelb_endpoint_drained{job="edge-lb",instance="lb1:9901",cluster="app",endpoint="10.0.0.2:80"}'
+        values: '0 0 0 0 0'
+      - series: 'edgelb_endpoint_drained{job="edge-lb",instance="lb1:9901",cluster="app",endpoint="10.0.0.3:80"}'
+        values: '0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: EdgeLBDown
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: EdgeLBDown
+        exp_alerts:
+          - exp_labels: {job: edge-lb, instance: "lb1:9901", severity: page}
+            exp_annotations:
+              summary: "Prometheus can't scrape edge-lb at lb1:9901"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBDown.md"
+      - eval_time: 2m
+        alertname: EdgeLBEndpointDown
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: EdgeLBEndpointDown
+        exp_alerts:
+          - exp_labels: {job: edge-lb, instance: "lb1:9901", cluster: app, endpoint: "10.0.0.1:80", severity: ticket}
+            exp_annotations:
+              summary: "Endpoint 10.0.0.1:80 in app is failing active health checks"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBEndpointDown.md"
+      # One of three down is not degraded; two of three is (for 1m).
+      - eval_time: 3m
+        alertname: EdgeLBClusterDegraded
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: EdgeLBClusterDegraded
+        exp_alerts:
+          - exp_labels: {cluster: app, severity: page}
+            exp_annotations:
+              summary: "Cluster app has only 33.33% of endpoints available"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBClusterDegraded.md"
+
+  - interval: 1m
+    input_series:
+      - series: 'edgelb_outlier_ejections_total{job="edge-lb",instance="lb1:9901",cluster="app",endpoint="10.0.0.1:80",reason="consecutive_5xx"}'
+        values: '0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      - series: 'edgelb_retry_budget_exhausted_total{job="edge-lb",instance="lb1:9901",cluster="app"}'
+        values: '0 0 0 40 80 80 80 80 80 80 80'
+      - series: 'edgelb_config_last_reload_successful{job="edge-lb",instance="lb1:9901"}'
+        values: '1 1 0 0 1'
+      - series: 'edgelb_downstream_connections_rejected_total{job="edge-lb",instance="lb1:9901",listener="web",reason="max_conns_per_ip"}'
+        values: '0 0 5 500 900'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: EdgeLBEndpointEjected
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: EdgeLBEndpointEjected
+        exp_alerts:
+          - exp_labels: {cluster: app, endpoint: "10.0.0.1:80", severity: ticket}
+            exp_annotations:
+              summary: "Endpoint 10.0.0.1:80 in app was ejected by outlier detection in the last 10m"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBEndpointEjected.md"
+      - eval_time: 16m
+        alertname: EdgeLBEndpointEjected
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: EdgeLBRetryBudgetExhausted
+        exp_alerts:
+          - exp_labels: {cluster: app, severity: ticket}
+            exp_annotations:
+              summary: "Cluster app refused 40 retries in 5m because the retry budget ran out"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBRetryBudgetExhausted.md"
+      - eval_time: 10m
+        alertname: EdgeLBRetryBudgetExhausted
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: EdgeLBConfigReloadFailed
+        exp_alerts:
+          - exp_labels: {job: edge-lb, instance: "lb1:9901", severity: ticket}
+            exp_annotations:
+              summary: "The last config reload on lb1:9901 was rejected; the previous config is still running"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBConfigReloadFailed.md"
+      - eval_time: 4m
+        alertname: EdgeLBConfigReloadFailed
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: EdgeLBConnectionsRejected
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: EdgeLBConnectionsRejected
+        exp_alerts:
+          - exp_labels: {listener: web, reason: max_conns_per_ip, severity: ticket}
+            exp_annotations:
+              summary: "Listener web closed 500 connections in 5m (max_conns_per_ip)"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBConnectionsRejected.md"
+
+  # ---- flapping: down, up, down within 10m fires; one clean outage doesn't ----
+  - interval: 1m
+    input_series:
+      - series: 'edgelb_endpoint_healthy{job="edge-lb",cluster="app",endpoint="10.0.0.3:80"}'
+        values: '1 1 0 1 0 0 0'
+      - series: 'edgelb_endpoint_healthy{job="edge-lb",cluster="app",endpoint="10.0.0.4:80"}'
+        values: '1 1 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: EdgeLBEndpointFlapping
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: EdgeLBEndpointFlapping
+        exp_alerts:
+          - exp_labels: {job: edge-lb, cluster: app, endpoint: "10.0.0.3:80", severity: ticket}
+            exp_annotations:
+              summary: "Endpoint 10.0.0.3:80 in app changed health state 3 times in 10m"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBEndpointFlapping.md"
+
+  # ---- upstream latency: p99 of one endpoint above 400 ms for 1m ----
+  - interval: 1m
+    input_series:
+      - series: 'edgelb_upstream_response_seconds_bucket{job="edge-lb",cluster="app",endpoint="10.0.0.2:80",le="0.25"}'
+        values: '0+100x3 300+0x5'
+      - series: 'edgelb_upstream_response_seconds_bucket{job="edge-lb",cluster="app",endpoint="10.0.0.2:80",le="0.5"}'
+        values: '0+100x3 300+0x5'
+      - series: 'edgelb_upstream_response_seconds_bucket{job="edge-lb",cluster="app",endpoint="10.0.0.2:80",le="1"}'
+        values: '0+100x3 300+50x5'
+      - series: 'edgelb_upstream_response_seconds_bucket{job="edge-lb",cluster="app",endpoint="10.0.0.2:80",le="+Inf"}'
+        values: '0+100x3 300+50x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: EdgeLBUpstreamLatencyHigh
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: EdgeLBUpstreamLatencyHigh
+        exp_alerts:
+          - exp_labels: {cluster: app, endpoint: "10.0.0.2:80", severity: ticket}
+            exp_annotations:
+              summary: "p99 time to response headers from 10.0.0.2:80 (app) is 995ms"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBUpstreamLatencyHigh.md"
+
+  # ---- certificates (promtool's clock starts at 0) ----
+  - interval: 1m
+    input_series:
+      - series: 'edgelb_tls_cert_not_after_seconds{job="edge-lb",listener="web",server_name="ok.edge.test"}'
+        values: '7776000'     # 90 days
+      - series: 'edgelb_tls_cert_not_after_seconds{job="edge-lb",listener="web",server_name="soon.edge.test"}'
+        values: '864000'      # 10 days
+      - series: 'edgelb_tls_cert_not_after_seconds{job="edge-lb",listener="web",server_name="now.edge.test"}'
+        values: '86400'       # 1 day
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: EdgeLBCertExpiringSoon
+        exp_alerts:
+          - exp_labels: {job: edge-lb, listener: web, server_name: soon.edge.test, severity: ticket}
+            exp_annotations:
+              summary: "Certificate for soon.edge.test on web expires in 10d 0h 0m 0s"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBCertExpiringSoon.md"
+          - exp_labels: {job: edge-lb, listener: web, server_name: now.edge.test, severity: ticket}
+            exp_annotations:
+              summary: "Certificate for now.edge.test on web expires in 1d 0h 0m 0s"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBCertExpiringSoon.md"
+          - exp_labels: {job: edge-lb, listener: web, server_name: now.edge.test, severity: page}
+            exp_annotations:
+              summary: "Certificate for now.edge.test on web expires in 1d 0h 0m 0s"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBCertExpiringSoon.md"
+
+  # ---- file descriptors: 85% used, or any EMFILE ----
+  - interval: 1m
+    input_series:
+      - series: 'process_open_fds{job="edge-lb",instance="lb1:9901"}'
+        values: '100 100 870 870 870'
+      - series: 'process_max_fds{job="edge-lb",instance="lb1:9901"}'
+        values: '1024 1024 1024 1024 1024'
+      - series: 'edgelb_accept_errors_total{job="edge-lb",instance="lb2:9901",listener="web",reason="emfile"}'
+        values: '0 0 0 3 9'
+      - series: 'process_open_fds{job="edge-lb",instance="lb2:9901"}'
+        values: '100 100 100 100 100'
+      - series: 'process_max_fds{job="edge-lb",instance="lb2:9901"}'
+        values: '1024 1024 1024 1024 1024'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: EdgeLBFileDescriptorsExhausted
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: EdgeLBFileDescriptorsExhausted
+        exp_alerts:
+          - exp_labels: {job: edge-lb, instance: "lb1:9901", severity: page}
+            exp_annotations:
+              summary: "edge-lb at lb1:9901 is at or near its file descriptor limit"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBFileDescriptorsExhausted.md"
+          - exp_labels: {instance: "lb2:9901", severity: page}
+            exp_annotations:
+              summary: "edge-lb at lb2:9901 is at or near its file descriptor limit"
+              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBFileDescriptorsExhausted.md"

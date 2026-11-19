@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# bench/run.sh: HTTP/1.1 reverse-proxy throughput and latency of edge-lb,
+# HAProxy and nginx in front of the same 4 backends, with the same load
+# generator, on pinned CPUs:
+#   proxy under test: CPUs 0-3 (4 threads/workers/GOMAXPROCS)
+#   backends:         CPUs 4-7
+#   loadgen:          CPUs 8-11
+# Closed loop (64 connections, back to back) finds max throughput; open loop
+# at a fixed rate gives latency at a load all three can carry.
+#
+# HAPROXY and NGINX point at the binaries (skipped if absent). On Ubuntu,
+# without root: apt-get download haproxy liblua5.4-0 nginx; dpkg -x each.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+bin=$root/bin
+HAPROXY=${HAPROXY:-$HOME/haproxy/usr/sbin/haproxy}
+HAPROXY_LIBS=${HAPROXY_LIBS:-$HOME/haproxy/usr/lib/x86_64-linux-gnu}
+NGINX=${NGINX:-$HOME/nginx/usr/sbin/nginx}
+RUNS=${RUNS:-3}
+DUR=${DUR:-10s}
+CONC=${CONC:-64}
+RATE=${RATE:-5000}
+out=${OUT:-$root/bench/results.md}
+work=$(mktemp -d /tmp/edge-lb-bench-XXXXXX)
+pids=()
+cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; }
+trap cleanup EXIT
+[[ $(nproc) -ge 12 ]] || { echo "needs 12 CPUs for the pinning layout" >&2; exit 1; }
+
+for i in 1 2 3 4; do
+  taskset -c 4-7 "$bin/backend" -listen 127.0.0.1:1900$i -id b$i >"$work/backend$i.log" 2>&1 & pids+=($!)
+done
+
+cat >"$work/edge-lb.json" <<EOF
+{"admin": "127.0.0.1:18901",
+ "listeners": [{"name": "web", "address": "127.0.0.1:18080", "protocol": "http", "cluster": "app"}],
+ "clusters": [{"name": "app", "endpoints": ["127.0.0.1:19001","127.0.0.1:19002","127.0.0.1:19003","127.0.0.1:19004"],
+   "lb_policy": "least_request", "max_idle_per_endpoint": 64,
+   "health_check": {"type": "http", "path": "/healthz"},
+   "outlier": {"consecutive_5xx": 5}, "retry": {"max_retries": 2, "on": ["connect-failure"]}}]}
+EOF
+GOMAXPROCS=4 taskset -c 0-3 "$bin/edge-lb" -config "$work/edge-lb.json" -log-level warn >"$work/edge-lb.log" 2>&1 & pids+=($!)
+
+if [[ -x $HAPROXY ]]; then
+cat >"$work/haproxy.cfg" <<EOF
+global
+  nbthread 4
+  maxconn 20000
+defaults
+  mode http
+  timeout connect 1s
+  timeout client 30s
+  timeout server 30s
+  option http-keep-alive
+  http-reuse safe
+frontend fe
+  bind 127.0.0.1:18081
+  default_backend be
+backend be
+  balance leastconn
+  server b1 127.0.0.1:19001 check
+  server b2 127.0.0.1:19002 check
+  server b3 127.0.0.1:19003 check
+  server b4 127.0.0.1:19004 check
+EOF
+LD_LIBRARY_PATH=$HAPROXY_LIBS taskset -c 0-3 "$HAPROXY" -db -f "$work/haproxy.cfg" >"$work/haproxy.log" 2>&1 & pids+=($!)
+fi
+
+if [[ -x $NGINX ]]; then
+mkdir -p "$work/nginx/logs" "$work/nginx/tmp"
+cat >"$work/nginx/nginx.conf" <<EOF
+worker_processes 4;
+daemon off;
+pid $work/nginx/nginx.pid;
+error_log $work/nginx/logs/error.log warn;
+events { worker_connections 8192; }
+http {
+  access_log off;
+  client_body_temp_path $work/nginx/tmp/body;
+  proxy_temp_path $work/nginx/tmp/proxy;
+  fastcgi_temp_path $work/nginx/tmp/fcgi;
+  uwsgi_temp_path $work/nginx/tmp/uwsgi;
+  scgi_temp_path $work/nginx/tmp/scgi;
+  upstream be {
+    least_conn;
+    server 127.0.0.1:19001; server 127.0.0.1:19002; server 127.0.0.1:19003; server 127.0.0.1:19004;
+    keepalive 64;
+  }
+  server {
+    listen 127.0.0.1:18082;
+    location / { proxy_pass http://be; proxy_http_version 1.1; proxy_set_header Connection ""; }
+  }
+}
+EOF
+taskset -c 0-3 "$NGINX" -p "$work/nginx" -c "$work/nginx/nginx.conf" >"$work/nginx.log" 2>&1 & pids+=($!)
+fi
+
+sleep 3
+load_before=$(cut -d' ' -f1-3 /proc/loadavg)
+lg() { taskset -c 8-11 "$bin/loadgen" "$@"; }
+targets=("edge-lb|http://127.0.0.1:18080/")
+[[ -x $HAPROXY ]] && targets+=("HAProxy $(LD_LIBRARY_PATH=$HAPROXY_LIBS "$HAPROXY" -v 2>/dev/null | head -1 | awk '{print $3}' | cut -d- -f1)|http://127.0.0.1:18081/")
+[[ -x $NGINX ]] && targets+=("nginx $("$NGINX" -v 2>&1 | sed 's/.*nginx\///' | awk '{print $1}')|http://127.0.0.1:18082/")
+targets+=("one backend, no proxy (reference)|http://127.0.0.1:19001/")
+
+: >"$work/results.jsonl"
+for t in "${targets[@]}"; do
+  name=${t%%|*}; url=${t#*|}
+  echo "== $name"
+  lg -url "$url" -rate 0 -c "$CONC" -d 3s >/dev/null  # warm-up
+  for r in $(seq "$RUNS"); do
+    lg -url "$url" -rate 0 -c "$CONC" -d "$DUR" -label "$name|closed" | tee -a "$work/results.jsonl"
+  done
+  lg -url "$url" -rate "$RATE" -c 2000 -d "$DUR" -label "$name|open" | tee -a "$work/results.jsonl"
+done
+
+python3 -I - "$work/results.jsonl" "$out" "$CONC" "$RATE" "$DUR" "$RUNS" "${README:-$root/README.md}" "$load_before" <<'PY'
+import json, sys, platform, datetime, re, os
+src, out, conc, rate, dur, runs, readme, load_before = sys.argv[1:]
+rows = [json.loads(l) for l in open(src) if l.strip()]
+names = []
+for r in rows:
+    n = r["label"].split("|")[0]
+    if n not in names: names.append(n)
+cpu = next((l.split(":",1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), "?")
+load = open("/proc/loadavg").read().split()[:3]
+L = []
+L.append("# Benchmark results\n")
+L.append(f"Generated by `bench/run.sh` on {datetime.datetime.utcnow():%Y-%m-%d %H:%M} UTC. Do not edit by hand.\n")
+L.append(f"- Machine: {cpu}, WSL2 Ubuntu 24.04 ({platform.release()}), load average {load_before} before the run and {' '.join(load)} after (other workloads on the machine share its 12 CPUs; pinning keeps the three roles apart but does not reserve CPUs)")
+L.append("- Proxy under test pinned to CPUs 0-3 (4 threads / workers / GOMAXPROCS), 4 Go backends on CPUs 4-7, loadgen on CPUs 8-11. Plain HTTP/1.1, keep-alive on both sides, ~80-byte JSON responses.")
+L.append(f"- Closed loop: {conc} connections sending back to back for {dur}, {runs} runs; the table shows the median run by throughput. Open loop: a fixed {rate} req/s for {dur}, latency measured from the scheduled send time.\n")
+L.append(f"| Proxy | Max throughput (req/s, closed loop, {conc} conns) | p50 | p99 | p99.9 | Errors | Latency at {rate} req/s: p50 | p99 | p99.9 | Errors |")
+L.append("|---|---|---|---|---|---|---|---|---|---|")
+for n in names:
+    closed = sorted([r for r in rows if r["label"] == n + "|closed"], key=lambda r: r["rps"])
+    c = closed[len(closed)//2]
+    o = next(r for r in rows if r["label"] == n + "|open")
+    oerr = o["err_5xx"] + o["err_conn"] + o["err_timeout"] + o["err_overload"]
+    cerr = c["err_5xx"] + c["err_conn"] + c["err_timeout"]
+    spread = f" ({closed[0]['rps']:,.0f}-{closed[-1]['rps']:,.0f})" if len(closed) > 1 else ""
+    L.append(f"| {n} | {c['rps']:,.0f}{spread} | {c['p50_ms']:.2f} ms | {c['p99_ms']:.2f} ms | {c['p999_ms']:.2f} ms | {cerr} "
+             f"| {o['p50_ms']:.2f} ms | {o['p99_ms']:.2f} ms | {o['p999_ms']:.2f} ms | {oerr} |")
+open(out, "w").write("\n".join(L) + "\n")
+print("\n".join(L))
+if os.path.exists(readme):
+    body = "\n".join(L[2:]) + "\n\nFull output: [bench/results.md](bench/results.md).\n"
+    r = open(readme).read()
+    r = re.sub(r"(<!-- bench:begin -->\n).*?(<!-- bench:end -->)", lambda m: m.group(1) + body + m.group(2), r, flags=re.S)
+    open(readme, "w").write(r)
+PY
+echo "wrote $out (logs in $work)"

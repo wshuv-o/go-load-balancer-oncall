@@ -1,0 +1,6 @@
+/bin/
+/.tools/
+/certs/
+/gameday/runs/
+*.test
+*.out

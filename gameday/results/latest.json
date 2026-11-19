@@ -1,0 +1,205 @@
+[
+  {
+    "scenario": "backend-kill",
+    "fault": "backend b2 killed (SIGKILL)",
+    "detected_by": "EdgeLBEndpointEjected",
+    "severity": "ticket",
+    "ttd_seconds": 15.2,
+    "mitigation": "automatic: ejected by outlier detection",
+    "ttm_seconds": 0.1,
+    "requests": 6988,
+    "client_errors": 0,
+    "client_error_pct": 0,
+    "client_slow_pct": 0,
+    "worst_1s_p99_ms": 3.648,
+    "seconds_with_errors": 0,
+    "fault_seconds": 35.4,
+    "alerts": [
+      {
+        "after_fault_s": 15.2,
+        "status": "firing",
+        "alertname": "EdgeLBEndpointEjected",
+        "severity": "ticket",
+        "summary": "Endpoint 127.0.0.1:9002 in app was ejected by outlier detection in the last 10m"
+      }
+    ],
+    "pass": true,
+    "started": "2026-11-19T21:31:50.116518818+06:00"
+  },
+  {
+    "scenario": "backend-slow",
+    "fault": "backend b2 +500 ms latency",
+    "detected_by": "EdgeLBUpstreamLatencyHigh",
+    "severity": "ticket",
+    "ttd_seconds": 92,
+    "mitigation": "runbook: `edge-lb ctl drain \"$CLUSTER\" \"$ENDPOINT\"` (drained)",
+    "ttm_seconds": 92,
+    "requests": 22303,
+    "client_errors": 0,
+    "client_error_pct": 0,
+    "client_slow_pct": 0.776,
+    "worst_1s_p99_ms": 4.864,
+    "seconds_with_errors": 0,
+    "fault_seconds": 112.2,
+    "alerts": [
+      {
+        "after_fault_s": 92,
+        "status": "firing",
+        "alertname": "EdgeLBUpstreamLatencyHigh",
+        "severity": "ticket",
+        "summary": "p99 time to response headers from 127.0.0.1:9002 (app) is 943.9ms"
+      }
+    ],
+    "pass": true,
+    "started": "2026-11-19T21:33:45.315461342+06:00"
+  },
+  {
+    "scenario": "backend-5xx",
+    "fault": "backend b2 returns 503 for 30% of requests",
+    "detected_by": "EdgeLBEndpointEjected",
+    "severity": "ticket",
+    "ttd_seconds": 21.3,
+    "mitigation": "runbook: `edge-lb ctl drain \"$CLUSTER\" \"$ENDPOINT\"` (drained)",
+    "ttm_seconds": 35.3,
+    "requests": 8123,
+    "client_errors": 0,
+    "client_error_pct": 0,
+    "client_slow_pct": 0,
+    "worst_1s_p99_ms": 3.456,
+    "seconds_with_errors": 0,
+    "fault_seconds": 41.5,
+    "alerts": [
+      {
+        "after_fault_s": 21.3,
+        "status": "firing",
+        "alertname": "EdgeLBEndpointEjected",
+        "severity": "ticket",
+        "summary": "Endpoint 127.0.0.1:9002 in app was ejected by outlier detection in the last 10m"
+      }
+    ],
+    "notes": [
+      "the faulty part left the traffic path 2 times: it came back 1 time(s) while the fault was still active",
+      "b2 re-admitted after the fault was cleared (ejection count 1)"
+    ],
+    "pass": true,
+    "started": "2026-11-19T21:37:01.284778671+06:00"
+  },
+  {
+    "scenario": "network-loss",
+    "fault": "tc netem on b3's port: 30% packet loss + 100 ms delay each way",
+    "detected_by": "EdgeLBEndpointFlapping",
+    "severity": "ticket",
+    "ttd_seconds": 47.5,
+    "mitigation": "automatic: marked unhealthy by active health checks",
+    "ttm_seconds": 35.3,
+    "requests": 13228,
+    "client_errors": 0,
+    "client_error_pct": 0,
+    "client_slow_pct": 0.06,
+    "worst_1s_p99_ms": 204.8,
+    "seconds_with_errors": 0,
+    "fault_seconds": 67.8,
+    "alerts": [
+      {
+        "after_fault_s": 47.5,
+        "status": "firing",
+        "alertname": "EdgeLBEndpointFlapping",
+        "severity": "ticket",
+        "summary": "Endpoint 127.0.0.1:9003 in app changed health state 3 times in 10m"
+      }
+    ],
+    "notes": [
+      "the faulty part left the traffic path 2 times: it came back 1 time(s) while the fault was still active"
+    ],
+    "pass": true,
+    "started": "2026-11-19T21:39:01.562333999+06:00"
+  },
+  {
+    "scenario": "bad-config",
+    "fault": "config pushed with every endpoint pointing at a dead port, then reloaded",
+    "detected_by": "EdgeLBConfigReloadFailed",
+    "severity": "ticket",
+    "ttd_seconds": 12.6,
+    "mitigation": "automatic: reload rejected by the health gate; previous config kept",
+    "ttm_seconds": 0,
+    "requests": 6411,
+    "client_errors": 0,
+    "client_error_pct": 0,
+    "client_slow_pct": 0,
+    "worst_1s_p99_ms": 2.688,
+    "seconds_with_errors": 0,
+    "fault_seconds": 32.8,
+    "alerts": [
+      {
+        "after_fault_s": 12.6,
+        "status": "firing",
+        "alertname": "EdgeLBConfigReloadFailed",
+        "severity": "ticket",
+        "summary": "The last config reload on 127.0.0.1:9901 was rejected; the previous config is still running"
+      }
+    ],
+    "notes": [
+      "reload of the broken config: {   \"applied\": false,   \"error\": \"health gate: cluster \\\"app\\\" has 0 of 3 endpoints passing health checks after 5s\", (exit error: exit status 1)"
+    ],
+    "pass": true,
+    "started": "2026-11-19T21:41:30.835332983+06:00"
+  },
+  {
+    "scenario": "fd-exhaustion",
+    "fault": "one client IP (127.0.0.2) opens 1,500 idle TLS connections; LB RLIMIT_NOFILE 1024",
+    "detected_by": "EdgeLBConnectionsRejected",
+    "severity": "ticket",
+    "ttd_seconds": 15.8,
+    "mitigation": "automatic: max_conns_per_ip closing the client's extra connections at accept",
+    "ttm_seconds": 0,
+    "requests": 6396,
+    "client_errors": 0,
+    "client_error_pct": 0,
+    "client_slow_pct": 0,
+    "worst_1s_p99_ms": 26.112,
+    "seconds_with_errors": 0,
+    "fault_seconds": 36,
+    "alerts": [
+      {
+        "after_fault_s": 15.8,
+        "status": "firing",
+        "alertname": "EdgeLBConnectionsRejected",
+        "severity": "ticket",
+        "summary": "Listener web-tls closed 91.76k connections in 5m (max_conns_per_ip)"
+      }
+    ],
+    "notes": [
+      "new-connection probe (a fresh TLS connection + GET every 100 ms from 127.0.0.1): 359 ok, 0 failed",
+      "attacker: 735428 connection attempts; at most 999 of its connections open at once from its side (accepted, or still in the kernel accept queue)"
+    ],
+    "pass": true,
+    "started": "2026-11-19T21:43:23.120733709+06:00"
+  },
+  {
+    "scenario": "cert-expiry",
+    "fault": "certificate replaced with one that expires in 24 h, then reloaded",
+    "detected_by": "EdgeLBCertExpiringSoon",
+    "severity": "page",
+    "ttd_seconds": 17,
+    "mitigation": "runbook: `scripts/gen-certs.sh \"$CERTS\" 90 \u0026\u0026 edge-lb ctl reload \u0026\u0026 edge-lb ctl status` (certificate renewed)",
+    "ttm_seconds": 17.2,
+    "requests": 7204,
+    "client_errors": 0,
+    "client_error_pct": 0,
+    "client_slow_pct": 0,
+    "worst_1s_p99_ms": 3.264,
+    "seconds_with_errors": 0,
+    "fault_seconds": 37.4,
+    "alerts": [
+      {
+        "after_fault_s": 17,
+        "status": "firing",
+        "alertname": "EdgeLBCertExpiringSoon",
+        "severity": "page",
+        "summary": "Certificate for app.edge.test on web-tls expires in 23h 59m 52s"
+      }
+    ],
+    "pass": true,
+    "started": "2026-11-19T21:45:21.848542956+06:00"
+  }
+]

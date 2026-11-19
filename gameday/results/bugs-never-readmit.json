@@ -1,0 +1,34 @@
+[
+  {
+    "scenario": "backend-5xx",
+    "fault": "backend b2 returns 503 for 30% of requests",
+    "bugs": "never-readmit",
+    "detected_by": "EdgeLBEndpointEjected",
+    "severity": "ticket",
+    "ttd_seconds": 20.2,
+    "mitigation": "automatic: ejected by outlier detection",
+    "ttm_seconds": 6.9,
+    "requests": 8600,
+    "client_errors": 1,
+    "client_error_kinds": "5xx 0, connection 0, client timeout (2 s) 0, over in-flight cap 1",
+    "client_error_pct": 0.012,
+    "client_slow_pct": 1.605,
+    "worst_1s_p99_ms": 926.844,
+    "seconds_with_errors": 1,
+    "fault_seconds": 40.5,
+    "alerts": [
+      {
+        "after_fault_s": 20.2,
+        "status": "firing",
+        "alertname": "EdgeLBEndpointEjected",
+        "severity": "ticket",
+        "summary": "Endpoint 127.0.0.1:9002 in app was ejected by outlier detection in the last 10m"
+      }
+    ],
+    "failed_checks": [
+      "b2 still not available 10s after the fault was cleared (ejected_until had passed)"
+    ],
+    "pass": false,
+    "started": "2026-11-19T21:29:43.893042788+06:00"
+  }
+]

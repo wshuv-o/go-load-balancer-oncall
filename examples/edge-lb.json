@@ -1,0 +1,17 @@
+{
+  "admin": "127.0.0.1:9901",
+  "listeners": [
+    {"name": "web", "address": "127.0.0.1:8080", "protocol": "http", "cluster": "app",
+     "limits": {"max_conns": 10000, "max_conns_per_ip": 500}},
+    {"name": "l4", "address": "127.0.0.1:7000", "protocol": "tcp", "cluster": "echo"}
+  ],
+  "clusters": [
+    {"name": "app", "endpoints": ["127.0.0.1:9001", "127.0.0.1:9002", "127.0.0.1:9003"],
+     "lb_policy": "least_request",
+     "health_check": {"type": "http", "path": "/healthz"},
+     "outlier": {"consecutive_5xx": 5, "consecutive_connect_errors": 3},
+     "retry": {"max_retries": 2, "on": ["connect-failure", "5xx"]}},
+    {"name": "echo", "endpoints": ["127.0.0.1:9201"], "proxy_protocol": true,
+     "health_check": {"type": "tcp"}}
+  ]
+}
