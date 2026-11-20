@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/wshuv-o/edge-lb/internal/metrics"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/metrics"
 )
 
 // serveTCP proxies one L4 connection (after terminating TLS for "tls"

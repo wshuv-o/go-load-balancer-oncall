@@ -16,8 +16,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/wshuv-o/edge-lb/internal/bugs"
-	"github.com/wshuv-o/edge-lb/internal/config"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/bugs"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/config"
 )
 
 // Server owns every listener, cluster and endpoint, and applies config.

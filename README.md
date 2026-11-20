@@ -1,4 +1,4 @@
-# edge-lb
+# go-load-balancer-oncall
 
 **An L4/L7 load balancer in Go, plus the on-call setup around it. Real Prometheus and Alertmanager watch it and page through tested burn-rate alerts. A scripted game day kills, slows and breaks its backends, its network, its config, its file descriptors and its certificate, and measures how long each fault takes to page and to fix.**
 

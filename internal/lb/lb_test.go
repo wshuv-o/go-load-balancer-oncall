@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wshuv-o/edge-lb/internal/backend"
-	"github.com/wshuv-o/edge-lb/internal/bugs"
-	"github.com/wshuv-o/edge-lb/internal/config"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/backend"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/bugs"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/config"
 )
 
 func must(t *testing.T, err error) {

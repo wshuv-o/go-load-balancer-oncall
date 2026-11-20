@@ -28,7 +28,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/wshuv-o/edge-lb/internal/hist"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/hist"
 )
 
 // Second is one line of the -stats file.

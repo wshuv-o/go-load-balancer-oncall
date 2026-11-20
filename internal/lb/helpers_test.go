@@ -23,8 +23,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wshuv-o/edge-lb/internal/backend"
-	"github.com/wshuv-o/edge-lb/internal/config"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/backend"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/config"
 )
 
 func dur(d time.Duration) config.Duration { return config.Duration(d) }

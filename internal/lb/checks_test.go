@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wshuv-o/edge-lb/internal/backend"
-	"github.com/wshuv-o/edge-lb/internal/config"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/backend"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/config"
 )
 
 // checkRetryBudget: every backend returns 503 and retries are on for 5xx with

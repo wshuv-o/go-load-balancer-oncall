@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/wshuv-o/edge-lb/internal/proxyproto"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/proxyproto"
 )
 
 // Faults are what the backend is currently doing wrong.

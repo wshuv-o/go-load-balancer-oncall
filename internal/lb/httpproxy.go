@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/wshuv-o/edge-lb/internal/config"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/config"
 )
 
 // maxReplayBody is the largest request body buffered so it can be retried.

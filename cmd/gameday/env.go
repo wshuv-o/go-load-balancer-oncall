@@ -21,7 +21,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/wshuv-o/edge-lb/internal/lb"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/lb"
 )
 
 // Fixed ports: everything runs inside a private network namespace.

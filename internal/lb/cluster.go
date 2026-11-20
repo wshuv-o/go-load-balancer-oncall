@@ -12,9 +12,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/wshuv-o/edge-lb/internal/bugs"
-	"github.com/wshuv-o/edge-lb/internal/config"
-	"github.com/wshuv-o/edge-lb/internal/metrics"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/bugs"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/config"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/metrics"
 )
 
 // Cluster is the runtime form of a config cluster. A new Cluster is built

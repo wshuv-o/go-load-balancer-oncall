@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/wshuv-o/edge-lb/internal/backend"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/backend"
 )
 
 func main() {

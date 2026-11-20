@@ -36,18 +36,18 @@ tests:
           - exp_labels: {listener: web, severity: ticket, slo: availability}
             exp_annotations:
               summary: "Listener web is burning its availability error budget at 6x (5xx ratio 0.7092% over 6h)"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
       - eval_time: 90m
         alertname: EdgeLBAvailabilityBudgetBurn
         exp_alerts:
           - exp_labels: {listener: web, severity: page, slo: availability}
             exp_annotations:
               summary: "Listener web is burning its availability error budget at 14.4x (5xx ratio 2.439% over 1h)"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
           - exp_labels: {listener: web, severity: ticket, slo: availability}
             exp_annotations:
               summary: "Listener web is burning its availability error budget at 6x (5xx ratio 1.639% over 6h)"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
 
   # ---- availability burn: a 2-minute burst of 50% errors (4.6% of the monthly
   # budget) pages, and the 5m short window stops the page within 5m of the
@@ -66,18 +66,18 @@ tests:
           - exp_labels: {listener: web, severity: page, slo: availability}
             exp_annotations:
               summary: "Listener web is burning its availability error budget at 14.4x (5xx ratio 3.226% over 1h)"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
           - exp_labels: {listener: web, severity: ticket, slo: availability}
             exp_annotations:
               summary: "Listener web is burning its availability error budget at 6x (5xx ratio 3.077% over 6h)"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
       - eval_time: 70m
         alertname: EdgeLBAvailabilityBudgetBurn
         exp_alerts:
           - exp_labels: {listener: web, severity: ticket, slo: availability}
             exp_annotations:
               summary: "Listener web is burning its availability error budget at 6x (5xx ratio 2.778% over 6h)"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBAvailabilityBudgetBurn.md"
       - eval_time: 100m
         alertname: EdgeLBAvailabilityBudgetBurn
         exp_alerts: []
@@ -99,11 +99,11 @@ tests:
           - exp_labels: {listener: web, severity: page, slo: latency}
             exp_annotations:
               summary: "Listener web is burning its latency error budget at 14.4x (17.8% of requests over 250 ms in 1h)"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBLatencyBudgetBurn.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBLatencyBudgetBurn.md"
           - exp_labels: {listener: web, severity: ticket, slo: latency}
             exp_annotations:
               summary: "Listener web is burning its latency error budget at 6x (11.05% of requests over 250 ms in 6h)"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBLatencyBudgetBurn.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBLatencyBudgetBurn.md"
 
   # ---- cause alerts ----
   - interval: 1m
@@ -138,7 +138,7 @@ tests:
           - exp_labels: {job: edge-lb, instance: "lb1:9901", severity: page}
             exp_annotations:
               summary: "Prometheus can't scrape edge-lb at lb1:9901"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBDown.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBDown.md"
       - eval_time: 2m
         alertname: EdgeLBEndpointDown
         exp_alerts: []
@@ -148,7 +148,7 @@ tests:
           - exp_labels: {job: edge-lb, instance: "lb1:9901", cluster: app, endpoint: "10.0.0.1:80", severity: ticket}
             exp_annotations:
               summary: "Endpoint 10.0.0.1:80 in app is failing active health checks"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBEndpointDown.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBEndpointDown.md"
       # One of three down is not degraded; two of three is (for 1m).
       - eval_time: 3m
         alertname: EdgeLBClusterDegraded
@@ -159,7 +159,7 @@ tests:
           - exp_labels: {cluster: app, severity: page}
             exp_annotations:
               summary: "Cluster app has only 33.33% of endpoints available"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBClusterDegraded.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBClusterDegraded.md"
 
   - interval: 1m
     input_series:
@@ -181,7 +181,7 @@ tests:
           - exp_labels: {cluster: app, endpoint: "10.0.0.1:80", severity: ticket}
             exp_annotations:
               summary: "Endpoint 10.0.0.1:80 in app was ejected by outlier detection in the last 10m"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBEndpointEjected.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBEndpointEjected.md"
       - eval_time: 16m
         alertname: EdgeLBEndpointEjected
         exp_alerts: []
@@ -191,7 +191,7 @@ tests:
           - exp_labels: {cluster: app, severity: ticket}
             exp_annotations:
               summary: "Cluster app refused 40 retries in 5m because the retry budget ran out"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBRetryBudgetExhausted.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBRetryBudgetExhausted.md"
       - eval_time: 10m
         alertname: EdgeLBRetryBudgetExhausted
         exp_alerts: []
@@ -201,7 +201,7 @@ tests:
           - exp_labels: {job: edge-lb, instance: "lb1:9901", severity: ticket}
             exp_annotations:
               summary: "The last config reload on lb1:9901 was rejected; the previous config is still running"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBConfigReloadFailed.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBConfigReloadFailed.md"
       - eval_time: 4m
         alertname: EdgeLBConfigReloadFailed
         exp_alerts: []
@@ -214,7 +214,7 @@ tests:
           - exp_labels: {listener: web, reason: max_conns_per_ip, severity: ticket}
             exp_annotations:
               summary: "Listener web closed 500 connections in 5m (max_conns_per_ip)"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBConnectionsRejected.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBConnectionsRejected.md"
 
   # ---- flapping: down, up, down within 10m fires; one clean outage doesn't ----
   - interval: 1m
@@ -233,7 +233,7 @@ tests:
           - exp_labels: {job: edge-lb, cluster: app, endpoint: "10.0.0.3:80", severity: ticket}
             exp_annotations:
               summary: "Endpoint 10.0.0.3:80 in app changed health state 3 times in 10m"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBEndpointFlapping.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBEndpointFlapping.md"
 
   # ---- upstream latency: p99 of one endpoint above 400 ms for 1m ----
   - interval: 1m
@@ -256,7 +256,7 @@ tests:
           - exp_labels: {cluster: app, endpoint: "10.0.0.2:80", severity: ticket}
             exp_annotations:
               summary: "p99 time to response headers from 10.0.0.2:80 (app) is 995ms"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBUpstreamLatencyHigh.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBUpstreamLatencyHigh.md"
 
   # ---- certificates (promtool's clock starts at 0) ----
   - interval: 1m
@@ -274,15 +274,15 @@ tests:
           - exp_labels: {job: edge-lb, listener: web, server_name: soon.edge.test, severity: ticket}
             exp_annotations:
               summary: "Certificate for soon.edge.test on web expires in 10d 0h 0m 0s"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBCertExpiringSoon.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBCertExpiringSoon.md"
           - exp_labels: {job: edge-lb, listener: web, server_name: now.edge.test, severity: ticket}
             exp_annotations:
               summary: "Certificate for now.edge.test on web expires in 1d 0h 0m 0s"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBCertExpiringSoon.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBCertExpiringSoon.md"
           - exp_labels: {job: edge-lb, listener: web, server_name: now.edge.test, severity: page}
             exp_annotations:
               summary: "Certificate for now.edge.test on web expires in 1d 0h 0m 0s"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBCertExpiringSoon.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBCertExpiringSoon.md"
 
   # ---- file descriptors: 85% used, or any EMFILE ----
   - interval: 1m
@@ -307,8 +307,8 @@ tests:
           - exp_labels: {job: edge-lb, instance: "lb1:9901", severity: page}
             exp_annotations:
               summary: "edge-lb at lb1:9901 is at or near its file descriptor limit"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBFileDescriptorsExhausted.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBFileDescriptorsExhausted.md"
           - exp_labels: {instance: "lb2:9901", severity: page}
             exp_annotations:
               summary: "edge-lb at lb2:9901 is at or near its file descriptor limit"
-              runbook_url: "https://github.com/wshuv-o/edge-lb/blob/main/docs/runbooks/EdgeLBFileDescriptorsExhausted.md"
+              runbook_url: "https://github.com/wshuv-o/go-load-balancer-oncall/blob/main/docs/runbooks/EdgeLBFileDescriptorsExhausted.md"

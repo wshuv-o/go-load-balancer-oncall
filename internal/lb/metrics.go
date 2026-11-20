@@ -4,7 +4,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/wshuv-o/edge-lb/internal/metrics"
+	"github.com/wshuv-o/go-load-balancer-oncall/internal/metrics"
 )
 
 // Version is stamped into edgelb_build_info.
